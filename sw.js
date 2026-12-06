@@ -1,9 +1,9 @@
 // Guarda as ferramentas no aparelho para abrir sem internet.
 // Ao alterar qualquer arquivo, suba o número da versão para os aparelhos receberem a atualização.
-const VERSAO = 'ferramentas-v24';
+const VERSAO = 'ferramentas-v25';
 // bibliotecas do cdnjs e do jsdelivr (versão fixa no endereço; o leitor de DWG tem ~10 MB): cache próprio, que sobrevive às atualizações
 const LIBS_CACHE = 'ferramentas-libs-1';
-const APP = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'comum/base.css', 'comum/base.js',
+const APP = ['./', 'privacidade.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'comum/base.css', 'comum/base.js',
   'pdf/', 'pdf/app.js', 'pdf/lib.js', 'juntar/', 'dividir/', 'imagem-para-pdf/', 'comprimir/', 'pdf-para-imagem/', 'whatsapp/', 'dwg/', 'dwg/app.js', 'dwg/lib.js', 'dwg/leitor.js', 'dwg/dxf.js', 'dwg/pintar.js', 'dwg/exportar.js',
   'area/', 'area/geo.js', 'area/app.js', 'area/exportar.js', 'obra/', 'obra/desenhos.js', 'obra/calcs.js', 'obra/app.js',
   'escanear/', 'assinar/', 'qr/', 'nivel/', 'coordenadas/', 'medir-pdf/', 'sinapi/', 'normas/', 'nbr6118/', 'comum/normas.css', 'comum/normas.js', 'nbr12655/', 'nbr14931/', 'nbr15696/', 'nbr6120/', 'nbr6122/', 'nbr16868/', 'nbr7480/',

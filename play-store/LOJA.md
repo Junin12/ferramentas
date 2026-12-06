@@ -38,3 +38,9 @@ Funciona sem internet depois da primeira abertura de cada ferramenta. Sem cadast
 - **Licença do leitor de DWG**: a `@mlightcad/libredwg-web` é GPL-3.0. Distribuir o app com ela pode obrigar a abrir o código do app inteiro. Opções: publicar o app sem a ferramenta DWG, ou deixar o repositório público com licença GPL.
 - **Ícone**: o atual ainda é o "PDF" vermelho da primeira versão, e o app hoje é bem maior que isso. Vale um ícone novo antes da loja (512×512, com a arte no centro).
 - A cópia publicada fica no wiapps-site (pasta `ferramentas/`): mude nos dois repositórios.
+
+## Imagens prontas para a ficha
+- `play-store/capturas/`: 6 capturas de celular 1080×1920 (JPEG), feitas com dados de exemplo, nunca com dados reais: 1-inicio.jpg, 2-obra.jpg, 3-normas.jpg, 4-nbr6118.jpg, 5-gerar-qr.jpg, 6-pdf.jpg.
+- `play-store/destaque-1024x500.png`: imagem de destaque.
+- Ícone 512: o mesmo PNG do app.
+- **Ícone sugerido** em `play-store/icone-sugerido/` (documento, régua e visto, no azul do app), com destaque próprio. O ícone atual com "PDF" vermelho não representa o app todo. Se gostar, copie os 3 PNG por cima de `icon-192.png`, `icon-512.png` e `icon-maskable-512.png` e suba a versão do `sw.js`.

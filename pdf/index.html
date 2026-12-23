@@ -48,13 +48,15 @@ main{flex:1;overflow:auto;position:relative;padding-bottom:60px}
 .page canvas{display:block}
 .overlay{position:absolute;inset:0;overflow:hidden}
 .tool-text .overlay{cursor:text}
-.tool-hl .overlay,.tool-erase .overlay,.tool-ink .overlay{cursor:crosshair;touch-action:none}
+.tool-hl .overlay,.tool-erase .overlay,.tool-cover .overlay,.tool-ink .overlay{cursor:crosshair;touch-action:none}
 .ann{position:absolute}
 .tool-select .ann{pointer-events:auto;cursor:move;touch-action:none}
 .ann{pointer-events:none}
 .ann.sel{outline:2px solid var(--focus);outline-offset:1px}
 .ann.hl{mix-blend-mode:multiply}
-.ann.erase{background:#fff}
+.ann.erase{background:#fff;outline:1px dashed #d93025}
+.ann.erase.cobre{outline-color:#888}
+.escolha{position:absolute;z-index:5;display:flex;gap:4px;width:max-content;padding:3px;border-radius:10px;background:var(--panel);box-shadow:0 1px 6px rgba(0,0,0,.35);cursor:default}
 .ann.txt{white-space:pre;line-height:1.2;font-family:Helvetica,Arial,sans-serif;min-width:8px;min-height:1.2em}
 .ann.txt[contenteditable]{outline:2px dashed var(--focus);background:rgba(255,255,255,.7);cursor:text}
 .ann.img{object-fit:fill;user-select:none;-webkit-user-drag:none}
@@ -117,7 +119,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button data-tool="select" aria-pressed="true" disabled>Selecionar</button>
     <button data-tool="text" aria-pressed="false" disabled>Texto</button>
     <button data-tool="hl" aria-pressed="false" disabled>Marca-texto</button>
-    <button data-tool="erase" aria-pressed="false" disabled>Apagar (tarja)</button>
+    <button data-tool="erase" aria-pressed="false" disabled title="Remove do arquivo o que está dentro do quadro">Tarja apaga</button>
+    <button data-tool="cover" aria-pressed="false" disabled title="Só tampa de branco, para imprimir: o conteúdo continua no arquivo">Tarja cobre</button>
     <button data-tool="ink" aria-pressed="false" disabled>Desenhar</button>
     <label class="btn" id="imglabel" for="imgfile" aria-disabled="true">Imagem</label>
     <input class="sr" id="imgfile" type="file" accept="image/*" disabled>

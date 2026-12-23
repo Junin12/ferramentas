@@ -87,15 +87,38 @@ async function carregar(bytes, manterZoom) {
   const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
   if (st.doc) st.doc.destroy();
   st.bytes = bytes; st.doc = doc;
+  st.bloqueado = (await doc.getPermissions()) !== null; // null = PDF sem criptografia
   const campos = await doc.getFieldObjects();
   st.temForm = !!campos && Object.keys(campos).length > 0;
   if (!st.temForm && st.tool === 'form') setTool('select');
   await buildPages(manterZoom);
 }
 
+// PDF que abre sem senha mas vem bloqueado contra edição é criptografado com a senha vazia, e o pdf-lib se recusa a editar.
+// Só nesse caso entra a versão do pdf-lib que sabe tirar a criptografia; o resto continua com a de sempre.
+const LIB_DESBLOQUEIO = 'https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js';
+let libDesbloqueio = null;
+function carregarDesbloqueio() {
+  return (libDesbloqueio ||= new Promise((ok, falha) => {
+    const normal = window.PDFLib, s = document.createElement('script');
+    s.src = LIB_DESBLOQUEIO;
+    s.crossOrigin = 'anonymous';
+    s.onload = () => { const lib = window.PDFLib; window.PDFLib = normal; ok(lib); }; // as duas usam o mesmo nome global
+    s.onerror = () => { libDesbloqueio = null; s.remove(); falha(new Error('biblioteca de desbloqueio não carregou')); };
+    document.head.append(s);
+  }));
+}
+async function desbloquear(bytes) {
+  const { PDFDocument } = await carregarDesbloqueio();
+  const doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
+  delete doc.context.trailerInfo.Encrypt; // o conteúdo já saiu aberto; sem isto alguns arquivos continuam marcados como bloqueados
+  return doc.save();
+}
+
 // bytes do PDF com o que foi digitado nos campos do formulário.
 // O pdf.js guarda o valor por caixa (widget); quem grava no campo é o pdf-lib, do jeito que os leitores de PDF esperam.
 async function bytesAtuais() {
+  if (st.bloqueado) { st.bytes = await desbloquear(st.bytes); st.bloqueado = false; }
   const ser = st.doc.annotationStorage.serializable;
   const vals = ser instanceof Map ? ser : ser && ser.map;
   if (!vals || !vals.size) return st.bytes;
@@ -248,7 +271,7 @@ function makeEl(a, p) {
   } else {
     el = document.createElement('div');
   }
-  el.className = 'ann ' + (a.type === 'text' ? 'txt' : a.type) + (sel ? ' sel' : '');
+  el.className = 'ann ' + (a.type === 'text' ? 'txt' : a.type) + (a.cobre ? ' cobre' : '') + (sel ? ' sel' : '');
   el.dataset.id = a.id;
   el.style.left = a.x * s + 'px';
   el.style.top = a.y * s + 'px';
@@ -261,6 +284,7 @@ function makeEl(a, p) {
     el.style.height = a.h * s + 'px';
     if (a.type === 'hl') el.style.background = a.color + '99';
   }
+  if (sel && a.type === 'erase') p.overlay.append(escolhaTarja(a, p));
   if (sel && (a.type === 'hl' || a.type === 'erase' || a.type === 'img')) {
     // <img> não aceita filhos: o puxador de redimensionar vai ao lado, no overlay
     const h = document.createElement('div');
@@ -275,6 +299,27 @@ function makeEl(a, p) {
     return wrap;
   }
   return el;
+}
+
+// quadro de tarja marcado: escolher ali mesmo se ele apaga o conteúdo ou só cobre
+function escolhaTarja(a, p) {
+  const s = st.scale, box = document.createElement('div');
+  box.className = 'escolha';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Tipo da tarja');
+  for (const [cobre, nome] of [[false, 'Apaga'], [true, 'Só cobre']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = nome;
+    b.setAttribute('aria-pressed', String(!!a.cobre === cobre));
+    b.addEventListener('click', () => { if (!!a.cobre !== cobre) { pushUndo(); a.cobre = cobre; } redrawAll(); });
+    box.append(b);
+  }
+  // embaixo do quadro; sem espaço na página, em cima ou dentro dele
+  const alt = 48, larg = 170, fim = (a.y + a.h) * s;
+  box.style.top = Math.max(4, fim + alt <= p.h * s ? fim + 8 : a.y * s >= alt ? a.y * s - alt + 4 : fim - alt) + 'px';
+  box.style.left = Math.max(4, Math.min(a.x * s, p.w * s - larg)) + 'px';
+  return box;
 }
 
 function redrawAll() { st.pages.forEach((p) => drawOverlay(p.i)); updateUI(); }
@@ -292,16 +337,19 @@ function toPt(e, p) {
 function onDown(e, p) {
   if (e.button !== undefined && e.button !== 0) return;
   if (editing && document.activeElement) document.activeElement.blur(); // fecha a edição e segue com o clique
+  if (e.target.closest('.escolha')) return; // botões Apaga / Só cobre
   const [x, y] = toPt(e, p);
   const handle = e.target.closest('.handle');
   const target = e.target.closest('.ann');
 
+  if (handle) {
+    const a = getAnn(handle.dataset.id);
+    drag = { kind: 'resize', a, p, snap: snapshot(), moved: false };
+    e.preventDefault();
+    return;
+  }
   if (st.tool === 'select') {
-    if (handle) {
-      const a = getAnn(handle.dataset.id);
-      drag = { kind: 'resize', a, p, snap: snapshot(), moved: false };
-      e.preventDefault();
-    } else if (target) {
+    if (target) {
       const a = getAnn(target.dataset.id);
       if (st.sel !== a.id) select(a.id);
       drag = { kind: 'move', a, p, sx: x, sy: y, ox: a.x, oy: a.y, orig: a.pts ? a.pts.map((q) => q.slice()) : null, snap: snapshot(), moved: false };
@@ -321,9 +369,9 @@ function onDown(e, p) {
     return;
   }
 
-  if (st.tool === 'hl' || st.tool === 'erase') {
+  if (st.tool === 'hl' || st.tool === 'erase' || st.tool === 'cover') {
     const d = document.createElement('div');
-    d.className = 'ann ' + st.tool;
+    d.className = 'ann ' + (st.tool === 'hl' ? 'hl' : 'erase');
     d.style.cssText = `left:${x * st.scale}px;top:${y * st.scale}px;width:0;height:0;` +
       (st.tool === 'hl' ? `background:${$('#hlcolor').value}99;` : 'outline:1px dashed #888;');
     p.overlay.append(d);
@@ -382,8 +430,12 @@ function endDrag() {
   else if (d.kind === 'rect') {
     if (d.w > 3 && d.h > 3) {
       pushUndo();
-      const a = { id: ++st.uid, page: d.p.i, type: st.tool, x: d.x, y: d.y, w: d.w, h: d.h, color: $('#hlcolor').value };
+      const a = { id: ++st.uid, page: d.p.i, type: st.tool === 'hl' ? 'hl' : 'erase', x: d.x, y: d.y, w: d.w, h: d.h, color: $('#hlcolor').value };
+      if (a.type === 'erase') a.cobre = st.tool === 'cover';
       st.anns.push(a);
+      const antes = st.pages.find((q) => q.i !== d.p.i && st.anns.some((n) => n.id === st.sel && n.page === q.i));
+      st.sel = a.type === 'erase' ? a.id : null;
+      if (antes) drawOverlay(antes.i);
     }
     drawOverlay(d.p.i);
   } else if (d.kind === 'ink') {
@@ -733,16 +785,117 @@ async function savePdf() {
         pg.drawImage(img, { ...P(a.x, a.y + a.h), width: a.w, height: a.h, rotate });
       }
     }
-    const out = await doc.save();
+    let out = await doc.save();
+    const comTarja = [...new Set(st.anns.filter((a) => a.type === 'erase' && !a.cobre).map((a) => a.page))];
+    if (comTarja.length) out = await apagarSobTarja(doc, out, comTarja);
     download(new Blob([out], { type: 'application/pdf' }), st.name + '-editado.pdf');
     st.dirty = false;
-    toast('PDF salvo.');
+    toast(comTarja.length ? 'PDF salvo. O que estava na tarja que apaga saiu do arquivo.'
+      : st.anns.some((a) => a.cobre) ? 'PDF salvo. A tarja só cobre: o conteúdo continua no arquivo.' : 'PDF salvo.');
   } catch (err) {
     console.error(err);
     toast('Não consegui gerar o PDF editado.', true);
   } finally {
     setBusy(false);
   }
+}
+
+/* ---------- tarja: apaga de verdade ---------- */
+// Pintar de branco por cima deixaria o texto dentro do arquivo (dá para copiar). Então a página com tarja vira imagem,
+// já com o quadro branco, e o conteúdo antigo dela sai do arquivo. As outras páginas continuam com texto normal.
+async function apagarSobTarja(doc, bytes, indices) {
+  const { PDFName, PDFArray, PDFDict, PDFRef } = PDFLib;
+  const N = (s) => PDFName.of(s), ctx = doc.context, pgs = doc.getPages(), cat = doc.catalog;
+  const vistas = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
+  const maxPx = matchMedia('(pointer: coarse)').matches ? 16e6 : 40e6; // celular não aguenta canvas maior
+  const xobjs = (node) => { const r = node.Resources(); return r && r.lookupMaybe(N('XObject'), PDFDict); };
+  const widgets = new Set(), objetos = new Set();
+  try {
+    for (const i of indices) {
+      const node = pgs[i].node, page = await vistas.getPage(i + 1);
+      const [x1, y1, x2, y2] = page.view, W = x2 - x1, H = y2 - y1;
+      const vp = page.getViewport({ scale: Math.min(250 / 72, Math.sqrt(maxPx / (W * H))), rotation: 0 }); // o giro da página continua valendo
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
+      c.width = c.height = 0;
+      if (!blob) throw new Error('página grande demais para virar imagem');
+      const img = await doc.embedJpg(await blob.arrayBuffer());
+      await img.embed();
+
+      const anots = node.Annots();
+      if (anots) for (const r of anots.asArray()) widgets.add(r);
+      const xo = xobjs(node);
+      if (xo) for (const v of xo.values()) objetos.add(v);
+      const giro = pgs[i].getRotation().angle;
+      for (const k of node.keys()) if (k !== N('Type') && k !== N('Parent')) node.delete(k);
+      node.set(N('MediaBox'), ctx.obj([x1, y1, x2, y2]));
+      node.set(N('CropBox'), ctx.obj([x1, y1, x2, y2])); // a caixa herdada poderia ser outra
+      node.set(N('Rotate'), ctx.obj(giro));
+      node.set(N('Resources'), ctx.obj({ XObject: { Pagina: img.ref } }));
+      node.set(N('Contents'), ctx.register(ctx.stream(`q ${W} 0 0 ${H} ${x1} ${y1} cm /Pagina Do Q`)));
+    }
+  } finally { vistas.destroy(); }
+
+  // recursos divididos entre as páginas: as que ficaram não podem segurar uma imagem que só a página apagada usava
+  pgs.forEach((pg, i) => {
+    if (indices.includes(i)) return;
+    const res = pg.node.Resources();
+    if (!res) return;
+    const novo = res.clone(ctx), xo = xobjs(pg.node);
+    if (xo && xo.values().some((v) => objetos.has(v))) {
+      const txt = textoDoConteudo(pg.node), limpo = xo.clone(ctx);
+      const semRecurso = xo.keys().some((k) => { const o = xo.lookup(k); return o && o.dict && o.dict.get(N('Subtype')) === N('Form') && !o.dict.get(N('Resources')); });
+      if (txt !== null && !semRecurso) {
+        for (const [k, v] of xo.entries()) if (objetos.has(v) && !k.toString().includes('#') && !txt.includes(k.toString())) limpo.delete(k);
+      }
+      novo.set(N('XObject'), limpo);
+    }
+    pg.node.set(N('Resources'), novo);
+  });
+  cat.Pages().delete(N('Resources'));
+  cat.Pages().traverse((n) => { if (n instanceof PDFLib.PDFPageTree) n.delete(N('Resources')); });
+
+  // campos de formulário da página apagada (o valor digitado fica guardado fora da página)
+  const form = cat.lookupMaybe(N('AcroForm'), PDFDict);
+  const podar = (lista) => {
+    for (let k = lista.size() - 1; k >= 0; k--) {
+      const campo = lista.lookup(k), filhos = campo instanceof PDFDict && campo.lookupMaybe(N('Kids'), PDFArray);
+      if (filhos) podar(filhos);
+      if (widgets.has(lista.get(k)) || (filhos && !filhos.size())) lista.remove(k);
+    }
+  };
+  if (form) {
+    const campos = form.lookupMaybe(N('Fields'), PDFArray);
+    if (campos) podar(campos);
+    form.delete(N('XFA')); form.delete(N('CO'));
+  }
+  // cópias do texto para leitores de tela e dados do programa que criou o PDF
+  for (const k of ['StructTreeRoot', 'MarkInfo', 'PieceInfo']) cat.delete(N(k));
+
+  // o pdf-lib grava até o que ninguém usa mais: tira do arquivo tudo que não é alcançado a partir da raiz
+  const usados = new Set(), fila = [ctx.trailerInfo.Root, ctx.trailerInfo.Info];
+  while (fila.length) {
+    const o = fila.pop();
+    if (o instanceof PDFRef) { if (!usados.has(o)) { usados.add(o); fila.push(ctx.lookup(o)); } }
+    else if (o instanceof PDFArray) fila.push(...o.asArray());
+    else if (o instanceof PDFDict) fila.push(...o.values());
+    else if (o && o.dict) fila.push(o.dict);
+  }
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!usados.has(ref)) ctx.delete(ref);
+  return doc.save({ updateFieldAppearances: false });
+}
+// comandos de desenho da página em texto; null se não der para ler
+function textoDoConteudo(node) {
+  try {
+    const c = node.Contents();
+    const partes = !c ? [] : c instanceof PDFLib.PDFArray ? c.asArray().map((r) => node.context.lookup(r)) : [c];
+    return partes.map((s) => {
+      const b = s instanceof PDFLib.PDFRawStream ? PDFLib.decodePDFRawStream(s).decode() : s.getUnencodedContents();
+      return new TextDecoder('latin1').decode(b);
+    }).join('\n');
+  } catch (e) { return null; }
 }
 
 function download(blob, name) {
@@ -1025,6 +1178,7 @@ async function recortes(page, regs) {
 }
 async function toWord() {
   if (!st.doc) return;
+  if (st.anns.some((a) => a.type === 'erase') && !confirm('O Word é feito do PDF original: o que está debaixo da tarja vai aparecer nele. Para não aparecer, salve o PDF, abra o arquivo salvo e converta. Continuar assim mesmo?')) return;
   try {
     setBusy(true, 'Convertendo para Word…');
     const prog = $('#prog');

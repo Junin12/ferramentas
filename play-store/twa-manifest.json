@@ -1,0 +1,40 @@
+{
+  "packageId": "br.com.wiapps.ferramentas",
+  "host": "wiapps.com.br",
+  "name": "Ferramentas WiApps",
+  "launcherName": "Ferramentas",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#1F3A5F",
+  "themeColorDark": "#1F3A5F",
+  "navigationColor": "#eef0f3",
+  "navigationColorDark": "#eef0f3",
+  "navigationDividerColor": "#eef0f3",
+  "navigationDividerColorDark": "#eef0f3",
+  "backgroundColor": "#eef0f3",
+  "enableNotifications": false,
+  "startUrl": "/ferramentas/",
+  "iconUrl": "https://wiapps.com.br/ferramentas/icon-512.png",
+  "maskableIconUrl": "https://wiapps.com.br/ferramentas/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://wiapps.com.br/ferramentas/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://wiapps.com.br/ferramentas/",
+  "minSdkVersion": 21,
+  "orientationLock": false
+}

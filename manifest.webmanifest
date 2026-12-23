@@ -1,7 +1,8 @@
 {
+  "id": "./",
   "name": "Ferramentas WiApps",
   "short_name": "Ferramentas",
-  "description": "Editar PDF, converter para Word e outras ferramentas, direto no aparelho.",
+  "description": "PDF, imagens, QR, área no mapa, normas NBR e calculadoras de obra, direto no aparelho e sem internet.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,8 +10,29 @@
   "theme_color": "#1F3A5F",
   "lang": "pt-BR",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "dir": "ltr",
+  "categories": [
+    "productivity",
+    "utilities",
+    "business"
   ]
 }
